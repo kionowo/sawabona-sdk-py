@@ -1,0 +1,58 @@
+name: Release to PyPI
+
+# Not published to a registry; run manually only if that changes.
+#
+# When run, it uploads the Python files of the release whose tag it is given:
+# the four abi3 wheels release.yml built and installed on CPython 3.12, 3.13
+# and 3.14 (x86_64 Linux, x86_64 Windows, macOS arm64 and x86_64) and the
+# sdist, nothing else.
+#
+# Trusted publishing: PyPI trusts this file in this repository, so no token is
+# stored anywhere. The publisher to declare on PyPI for `sawabona-sdk` is
+# owner `kionowo`, repository `sawabona-sdk-py`, workflow `pypi.yml`, no
+# environment.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag whose files to upload (must already exist)'
+        required: true
+
+# Publishing is not repeatable: a file that is half uploaded cannot simply be
+# run again. Two of these must never overlap, and the one already running is
+# never the one to kill, so this QUEUES rather than cancels.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write  # trusted publishing
+      contents: read
+
+    steps:
+      # The files the published release carries, the ones release.yml built and
+      # tested, not a second build nobody ran.
+      - name: The release's Python files, checked against its SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir dist && cd dist
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY"
+          sha256sum -c SHA256SUMS
+          # Everything listed, and nothing that is not listed.
+          test "$(find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | sort)" \
+            = "$(awk '{print $2}' SHA256SUMS | sort)"
+          rm SHA256SUMS
+          ls -l
+          version="${TAG#v}"
+          test "$(ls sawabona_sdk-"$version"-cp312-abi3-*.whl | wc -l)" -eq 4
+          test "$(ls sawabona_sdk-"$version".tar.gz | wc -l)" -eq 1
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # release/v1

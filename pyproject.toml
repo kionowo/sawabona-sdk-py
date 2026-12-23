@@ -1,0 +1,63 @@
+[build-system]
+# 1.9 is the first maturin to write PEP 639 metadata (license-files).
+requires = ["maturin>=1.9,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "sawabona-sdk"
+version = "0.2.0"
+description = "Python client for the Sawabona licensing engine: licence validation, entitlements, usage and offline tokens"
+readme = "README.md"
+# Floor and ceiling, and the ceiling is where the measurement stops: the one
+# abi3 wheel (Cargo.toml) passes this suite on 3.12, 3.13 and 3.14. An open
+# range would advertise versions nothing here exercises — the failure then
+# lands on the user, at import.
+requires-python = ">=3.12,<3.15"
+license = "Apache-2.0"
+# Both travel in every wheel and in the sdist: NOTICE carries the kernel's
+# attribution, which Apache-2.0 section 4(d) requires to be redistributed.
+license-files = ["LICENSE", "NOTICE"]
+authors = [
+    {name = "Kionowo", email = "support@sawabona.dev"}
+]
+keywords = ["licensing", "license", "entitlements", "offline", "sawabona"]
+# The wheel matrix in .github/workflows/release.yml, and nothing beyond it.
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Rust",
+    "Topic :: Software Development :: Libraries",
+]
+
+dependencies = [
+    "httpx>=0.27.0",
+    # Verify-only Ed25519 for the signed entitlement envelope (raw 32-byte
+    # public keys via Ed25519PublicKey.from_public_bytes).
+    "cryptography>=42.0",
+]
+
+# Absolute, public addresses: PyPI shows these on the project page.
+[project.urls]
+Homepage = "https://sawabona.dev"
+Documentation = "https://docs.sawabona.dev/SDKS/"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-httpx>=0.30.0",
+]
+
+[tool.maturin]
+# Mixed layout: the Python package lives under src/sawabona_sdk and the native
+# extension is compiled as sawabona_sdk._native (binds the shared sawabona-proof
+# kernel, so the proof is byte-identical to the server).
+python-source = "src"
+module-name = "sawabona_sdk._native"

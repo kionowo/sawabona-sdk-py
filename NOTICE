@@ -1,0 +1,31 @@
+Sawabona Python SDK
+Copyright 2026 Maixent KIONGHAT OWON (trading as Kionowo)
+
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+This SDK is deliberately licensed apart from the Sawabona engine, which is under
+the Business Source License 1.1. It is the part that runs on the machine whose
+software is being restricted: it ships inside every client. A party subject to a
+restriction must be able to read what enforces it, and an independent
+implementation of the proof protocol must be writable from this SDK and the
+proof kernel alone, without reference to the engine's licence.
+
+It binds the `sawabona-proof` kernel through a PyO3 extension, and every wheel
+carries that kernel compiled. The kernel is Apache-2.0; its NOTICE follows, so
+that it travels with this one.
+
+-------------------------------------------------------------------------------
+
+Sawabona proof kernel
+Copyright 2026 Maixent KIONGHAT OWON (trading as Kionowo)
+
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+This crate is deliberately licensed apart from the rest of the Sawabona
+repository, which is under the Business Source License 1.1.
+
+It is the part that runs on the machine whose software is being restricted: it
+ships inside every client, through the C ABI, the PyO3 extension and WebAssembly.
+A party subject to a restriction must be able to read what enforces it, and an
+independent implementation of the proof protocol must be writable from this crate
+alone, without reference to the engine's licence.

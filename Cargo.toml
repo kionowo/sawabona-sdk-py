@@ -1,0 +1,37 @@
+[package]
+name = "sawabona-sdk-py-native"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Native PyO3 extension for the Sawabona Python SDK: binds the shared sawabona-proof kernel so the proof is byte-identical to the server."
+homepage = "https://sawabona.dev"
+documentation = "https://docs.sawabona.dev/SDKS/"
+repository = "https://github.com/kionowo/sawabona-sdk-py"
+# Never a crate of its own: it is the native half of the `sawabona-sdk` Python
+# package and reaches users only inside its wheels.
+publish = false
+# What the sdist carries of this crate (maturin asks cargo for the list). The
+# tests, the workflows and the git files stay out of the published sdist.
+include = ["/Cargo.toml", "/Cargo.lock", "/src/lib.rs", "/LICENSE", "/NOTICE", "/README.md"]
+
+[lib]
+name = "_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+# Shared geometric-proof kernel — the SAME crate the server and the Rust SDK use,
+# so the proof is byte-identical by construction. The path is the `sawabona`
+# repository checked out beside this one; the version is what a build from the
+# sdist records. The
+# kernel is Apache-2.0 and this SDK is too; the engine it sits next to is
+# BUSL-1.1, and this crate does not depend on the engine.
+sawabona-proof = { path = "../sawabona/sawabona-proof", version = "0.1.0" }
+# abi3: one wheel, built against Python's stable ABI, serves 3.12 and every
+# version after it, so the range in pyproject.toml is a measurement and not a
+# build matrix.
+# 0.29: 0.27 reads past the end of a list or tuple in `nth`/`nth_back` and lets
+# a non-Sync closure cross threads (RUSTSEC-2026-0176, RUSTSEC-2026-0177).
+pyo3 = { version = "0.29", features = ["extension-module", "abi3-py312"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
