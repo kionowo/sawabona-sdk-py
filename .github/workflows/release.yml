@@ -36,8 +36,8 @@ env:
 jobs:
   # Before anything is built: the tag names a version, that version is the one
   # pyproject.toml declares, and docs/RELEASE-NOTES-<version>.md exists. A tag
-  # v0.2.1 over a pyproject.toml still at 0.2.0 would upload wheels that call
-  # themselves 0.2.0; a missing notes file would draft the release with another
+  # v0.1.1 over a pyproject.toml still at 0.1.0 would upload wheels that call
+  # themselves 0.1.0; a missing notes file would draft the release with another
   # version's notes. Either fails here, in seconds, and nothing is drafted.
   notes:
     if: ${{ !inputs.build_only }}

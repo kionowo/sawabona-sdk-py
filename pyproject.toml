@@ -5,7 +5,7 @@ build-backend = "maturin"
 
 [project]
 name = "sawabona-sdk"
-version = "0.2.0"
+version = "0.1.0"
 description = "Python client for the Sawabona licensing engine: licence validation, entitlements, usage and offline tokens"
 readme = "README.md"
 # Floor and ceiling, and the ceiling is where the measurement stops: the one

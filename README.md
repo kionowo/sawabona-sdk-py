@@ -10,23 +10,23 @@ rather than a reimplementation kept in step by hand.
 
 ## Installation
 
-Not on PyPI yet: there is no `sawabona-sdk` to `pip install` from an index
-today (the engine's [SDKS.md](https://github.com/kionowo/sawabona/blob/main/docs/SDKS.md)
-says the same for every SDK). Build it from a checkout, cloned beside the
-engine: the native extension takes the proof kernel from
-`../sawabona/sawabona-proof`, and the build stops if that path is missing.
+```sh
+pip install sawabona-sdk
+```
+
+**Python:** 3.12, 3.13 and 3.14. Wheels are published for x86_64 Linux
+(manylinux), x86_64 Windows and macOS (Apple Silicon and Intel); one wheel per
+platform serves all three versions (it is built against Python's stable ABI).
+
+**From source** (another platform, or a checkout): a Rust toolchain; `pip`
+fetches `maturin`, the build backend, by itself. A checkout builds beside the
+engine, whose proof kernel the native extension compiles in:
 
 ```sh
 git clone https://github.com/kionowo/sawabona.git
 git clone https://github.com/kionowo/sawabona-sdk-py.git
 cd sawabona-sdk-py && pip install .
 ```
-
-**Python:** 3.12, 3.13 and 3.14. One build serves all three (it is built
-against Python's stable ABI).
-
-**Build:** a Rust toolchain; `pip` fetches `maturin`, the build backend, by
-itself.
 
 **Dependencies:** `httpx` (the HTTP client) and `cryptography` (Ed25519
 verification).

@@ -1,14 +1,9 @@
-# sawabona-sdk 0.2.0
+# sawabona-sdk 0.1.0
 
 The first release of the Sawabona Python SDK.
 
-It is not on PyPI: build it from a checkout, cloned beside the engine, whose
-`sawabona-proof` kernel the native extension compiles in.
-
 ```bash
-git clone https://github.com/kionowo/sawabona.git
-git clone https://github.com/kionowo/sawabona-sdk-py.git
-cd sawabona-sdk-py && pip install .
+pip install sawabona-sdk
 ```
 
 ## What it does
@@ -48,9 +43,11 @@ cd sawabona-sdk-py && pip install .
 
 ## Platforms
 
-CPython 3.12, 3.13 and 3.14. The native extension is built against Python's
-stable ABI, so one build serves all three. Building from a checkout needs a
-Rust toolchain; `pip` fetches `maturin`, the build backend, by itself.
+CPython 3.12, 3.13 and 3.14, with wheels for x86_64 Linux (manylinux), x86_64
+Windows and macOS (Apple Silicon and Intel). The native extension is built
+against Python's stable ABI, so one wheel per platform serves all three.
+Building from source needs a Rust toolchain; `pip` fetches `maturin`, the build
+backend, by itself.
 
 ## Requirements
 
