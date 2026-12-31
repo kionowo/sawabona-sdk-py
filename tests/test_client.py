@@ -836,7 +836,7 @@ class TestCheckQuota:
 
 
 # --------------------------------------------------------------------------
-# A valid signature is not an answer to "is this MY entitlement" (Comment 2)
+# A valid signature is not an answer to "is this MY entitlement"
 # --------------------------------------------------------------------------
 
 
