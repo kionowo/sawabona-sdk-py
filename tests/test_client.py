@@ -1582,8 +1582,8 @@ class TestGatewayHeaders:
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
         key, now = Ed25519PrivateKey.generate(), int(time.time())
-        ending, pub = _ephemeral_signed_envelope("t", signing_key=key, valid_until=now + 600)
-        fresh, _ = _ephemeral_signed_envelope("t", signing_key=key, valid_until=now + self.DAY)
+        ending, pub = _ephemeral_signed_envelope("t", signing_key=key, valid_until=now + 600)  # gitleaks:allow (a key made here)
+        fresh, _ = _ephemeral_signed_envelope("t", signing_key=key, valid_until=now + self.DAY)  # gitleaks:allow (a key made here)
         with self._client(cache_dir, pub) as c:
             self._engine(httpx_mock, ending)
             c.validate()
