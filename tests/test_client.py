@@ -1540,6 +1540,81 @@ class TestAttestedTenantIdentity:
 
 
 # --------------------------------------------------------------------------
+# gateway_headers(): a device proves itself once, and shows it all day
+# --------------------------------------------------------------------------
+
+
+class TestGatewayHeaders:
+    DAY = 24 * 3600
+
+    @staticmethod
+    def _client(cache_dir, pub):
+        return dev_client(
+            SERVER, KEY, SLUG, cache_dir=cache_dir, retry_attempts=1,
+            trusted_keys={"ed25519-test-1": pub},
+        )
+
+    @staticmethod
+    def _engine(httpx_mock, envelope):
+        httpx_mock.add_response(
+            url=f"{SERVER}/api/v1/geometric-proof/challenge", json=CHALLENGE_RESPONSE
+        )
+        httpx_mock.add_response(
+            url=f"{SERVER}/api/v1/licenses/validate",
+            json={**VALIDATION_RESPONSE, "signed_entitlement": envelope},
+        )
+
+    @staticmethod
+    def _shown(headers):
+        value = headers["X-Sawabona-Entitlement"]
+        return json.loads(base64.urlsafe_b64decode(value + "=" * (-len(value) % 4)))
+
+    def test_one_proof_serves_every_call_and_the_next_run(self, cache_dir, httpx_mock):
+        envelope, pub = _ephemeral_signed_envelope("t", valid_until=int(time.time()) + self.DAY)
+        self._engine(httpx_mock, envelope)
+        with self._client(cache_dir, pub) as c:
+            assert [self._shown(c.gateway_headers()) for _ in range(3)] == [envelope] * 3
+        with self._client(cache_dir, pub) as later:
+            assert self._shown(later.gateway_headers()) == envelope
+        assert len(httpx_mock.get_requests()) == 2  # one challenge, one answer
+
+    def test_an_entitlement_about_to_end_is_replaced(self, cache_dir, httpx_mock):
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+        key, now = Ed25519PrivateKey.generate(), int(time.time())
+        ending, pub = _ephemeral_signed_envelope("t", signing_key=key, valid_until=now + 600)
+        fresh, _ = _ephemeral_signed_envelope("t", signing_key=key, valid_until=now + self.DAY)
+        with self._client(cache_dir, pub) as c:
+            self._engine(httpx_mock, ending)
+            c.validate()
+            self._engine(httpx_mock, fresh)
+            assert self._shown(c.gateway_headers()) == fresh
+
+    def test_an_engine_that_is_away_is_no_matter_while_it_holds(self, cache_dir, httpx_mock):
+        import httpx
+
+        ending, pub = _ephemeral_signed_envelope("t", valid_until=int(time.time()) + 600)
+        self._engine(httpx_mock, ending)
+        with self._client(cache_dir, pub) as c:
+            c.validate()
+            httpx_mock.add_exception(httpx.ConnectError("away"))
+            assert self._shown(c.gateway_headers()) == ending
+
+    def test_a_refused_licence_shows_nothing(self, cache_dir, httpx_mock):
+        envelope, pub = _ephemeral_signed_envelope("t", valid_until=int(time.time()) + 600)
+        self._engine(httpx_mock, envelope)
+        with self._client(cache_dir, pub) as c:
+            c.validate()
+            httpx_mock.add_response(
+                url=f"{SERVER}/api/v1/geometric-proof/challenge",
+                status_code=403, json={"message": "revoked"}, is_reusable=True,
+            )
+            for _ in range(2):
+                with pytest.raises(LicenseInvalidError):
+                    c.gateway_headers()
+
+
+# --------------------------------------------------------------------------
 # validate_license() transient-client cleanup
 # --------------------------------------------------------------------------
 

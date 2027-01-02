@@ -9,6 +9,7 @@ import base64
 import json
 import logging
 import platform
+import threading
 import time
 import uuid
 import warnings
@@ -35,6 +36,12 @@ from sawabona_sdk._exceptions import (
 from sawabona_sdk._types import DroppedUsage, UsageTrackingResult, ValidationResult
 
 logger = logging.getLogger(__name__)
+
+#: How a request carries the engine's signed entitlement to a gateway.
+ENTITLEMENT_HEADER = "X-Sawabona-Entitlement"
+
+#: Seconds before an entitlement ends from which another one is asked for.
+_ATTESTATION_MARGIN = 3600
 
 
 def _decode_jwt_payload(token: str) -> dict:
@@ -458,6 +465,9 @@ class LicenseClient:
         self._cache = TokenCache(cache_dir, self._device_hash)
         self._token: Optional[str] = None
         self._features: list[str] = []
+        #: What :meth:`gateway_headers` shows, and when it ends.
+        self._attestation: Optional[tuple[dict, int]] = None
+        self._attesting = threading.Lock()
         #: Set when this client refused its licence: a server denial, a cached
         #: entitlement it would not serve, or :meth:`invalidate_cache`. While
         #: set, the offline cache is not read at all — not by :meth:`validate`,
@@ -796,6 +806,7 @@ class LicenseClient:
         """
         self._token = None
         self._features = []
+        self._attestation = None
         self._cache_rejected = True
         self._awaiting_revalidation = False
         try:
@@ -989,6 +1000,9 @@ class LicenseClient:
         self._cache_rejected = False
         self._awaiting_revalidation = False
 
+        if signed_claims is not None and isinstance(envelope, dict):
+            self._attestation = (envelope, signed_claims.exp)
+
         # Persist to cache, INCLUDING the signed envelope so it can be
         # re-verified on offline cache load.
         self._cache.save_token(
@@ -1021,6 +1035,60 @@ class LicenseClient:
             tenant_id=attested_tenant_id,
             environment=environment,
         )
+
+    # ------------------------------------------------------------------
+    # Showing a gateway what was proved
+    # ------------------------------------------------------------------
+
+    def gateway_headers(self) -> dict[str, str]:
+        """Headers that tell a gateway this device holds this licence.
+
+        For a product whose gateway asks for a proof from the holder's device
+        beside the key. The device proves itself to the engine once; the
+        engine's signed entitlement says so for a day, and a gateway checks the
+        signature by itself. So call this for every request: it costs nothing
+        until the entitlement is about to end, and then validates again.
+
+        The entitlement kept on disk by an earlier run serves as well. Raises
+        what :meth:`validate` raises; an engine that cannot be reached is no
+        error while the last entitlement still holds.
+        """
+        with self._attesting:
+            held = self._attestation or self._cached_attestation()
+            if held is None or held[1] - time.time() < _ATTESTATION_MARGIN:
+                try:
+                    self.validate()
+                except LicenseInvalidError:
+                    raise
+                except SawabonaError:
+                    if held is None or held[1] <= time.time():
+                        raise
+                else:
+                    # Unset when the engine did not answer and the cache did.
+                    held = self._attestation or held
+            if held is None:
+                raise SawabonaError("the engine signs no entitlement: there is nothing to show")
+            self._attestation = held
+        text = json.dumps(held[0], separators=(",", ":"), sort_keys=True)
+        value = base64.urlsafe_b64encode(text.encode()).decode().rstrip("=")
+        return {ENTITLEMENT_HEADER: value}
+
+    def _cached_attestation(self) -> Optional[tuple[dict, int]]:
+        """The entitlement an earlier run left on disk, verified again."""
+        if self._cache_rejected:
+            return None
+        cached = self._cache.load_token(self._license_key, self._offline_grace_hours)
+        if cached is None or not isinstance(cached.signed_entitlement, dict):
+            return None
+        try:
+            claims = self._verify_signed(
+                cached.signed_entitlement,
+                expect_license_id=cached.license_id,
+                require_key_binding=True,
+            )
+        except LicenseInvalidError:
+            return None  # ended, or not ours: a validation makes another
+        return None if claims is None else (cached.signed_entitlement, claims.exp)
 
     # ------------------------------------------------------------------
     # Feature gating

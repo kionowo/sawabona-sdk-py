@@ -174,6 +174,7 @@ settings through `.cache_dir()`, `.offline_grace_hours()`, `.retry_attempts()`,
 |---|---|---|
 | `validate()` | `ValidationResult` | Validate the licence with the engine, retrying on failure. Only when the engine cannot be reached does it fall back to the cache (see "Offline support"). Raises `LicenseInvalidError` on a refusal, `SawabonaError` when neither the engine nor a usable cache answered |
 | `has_feature(name)` | `bool` | Whether the last validation granted this feature |
+| `gateway_headers()` | `dict[str, str]` | What to send a gateway with the key, when its product asks for a proof from the device ([below](#a-gateway-that-asks-for-the-device)) |
 | `features()` | `list[str]` | The features the last validation granted |
 | `track_usage(event_type, quantity=1, metadata=None)` | `UsageTrackingResult` | Send a usage event. When the engine cannot be reached, the event is kept locally and replayed later (`status` `"offline"`). `metadata` is accepted and not sent |
 | `check_quota(event_type, quantity=1)` | `bool` | Optimistic local pre-check against the **signed** limit, minus usage buffered offline. Needs a pinned key and a cached entitlement, else `False`. It does not see what the engine already counted this period; the engine's `quota_exhausted` refusal on `track_usage` is the decision |
@@ -258,6 +259,21 @@ successful validation.
 `allow_insecure_offline_cache=True` (development only, refused in production)
 serves a cached token without a signature check. It still refuses a token past
 its `exp`, and a token whose payload it cannot read.
+
+## A gateway that asks for the device
+
+A product can require the geometric proof from its holder's device, and its
+gateway then refuses a key that comes alone. The device proves itself to the
+engine once; the engine's signed answer, good for a day, says so, and the
+gateway checks the signature by itself:
+
+```python
+response = httpx.get(url, headers={"X-API-Key": key, **client.gateway_headers()})
+```
+
+Call it for every request. It costs nothing until the answer is about to end,
+and then proves the device again. What it returns opens the gateway together
+with the key: keep both out of logs.
 
 ## A machine with no network: the offline token
 
